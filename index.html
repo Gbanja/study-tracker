@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shipwright Log — Study Tracker</title>
+<meta name="description" content="Gbanjah's daily study tracker: calendar, streaks, active courses and a queue for later.">
+<meta name="theme-color" content="#1D2A44">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EAF0EC;      /* chart paper */
+    --paper-2:#F5F8F6;    /* raised paper */
+    --ink:#1D2A44;        /* chart ink */
+    --ink-2:#4B5A73;      /* secondary ink */
+    --depth:#3E6E8E;      /* water */
+    --depth-soft:#B7CFDC;
+    --signal:#F2B33D;     /* signal flag */
+    --buoy:#C8423B;       /* buoy red */
+    --rule:#BFCDC6;
+    --radius-s:6px;
+    --radius-m:12px;
+    --font:"Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; font-family:var(--font); color:var(--ink); background:var(--paper);
+    background-image:
+      linear-gradient(var(--rule) 1px, transparent 1px),
+      linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+    background-size:48px 48px; background-attachment:fixed;
+    background-color:var(--paper);
+    font-size:16px; line-height:1.5;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  body::before{content:"";position:fixed;inset:0;background:rgba(234,240,236,.82);pointer-events:none;z-index:-1}
+  button,input,textarea,select{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--signal);outline-offset:2px;border-radius:4px}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+
+  /* Masthead */
+  header.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .title{margin:0;font-stretch:125%;font-weight:800;font-size:clamp(1.9rem,6vw,2.9rem);line-height:1;letter-spacing:-.02em}
+  .sub{margin:6px 0 0;color:var(--ink-2);font-stretch:100%}
+  .week{font-stretch:62%;font-weight:700;font-size:clamp(2.6rem,9vw,4rem);line-height:.9;color:var(--depth);font-variant-numeric:tabular-nums}
+  .week small{display:block;font-size:.95rem;font-stretch:100%;font-weight:500;color:var(--ink-2);text-align:right}
+
+  nav.tabs{display:flex;gap:4px;background:var(--paper-2);border:1px solid var(--rule);border-radius:999px;padding:4px;width:max-content;max-width:100%;margin-bottom:18px}
+  nav.tabs button{border:0;background:none;padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--ink-2)}
+  nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+
+  .trial{display:flex;gap:12px;align-items:center;background:var(--paper-2);border-left:6px solid var(--signal);padding:10px 14px;border-radius:var(--radius-s);margin-bottom:18px}
+  .trial b{font-weight:700}
+
+  /* Layout */
+  .grid{display:grid;gap:18px}
+  @media(min-width:880px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}}
+  .panel{background:var(--paper-2);border:1px solid var(--rule);border-radius:var(--radius-m);padding:16px}
+  .panel h2{margin:0 0 4px;font-size:1.35rem;font-stretch:112%;font-weight:750;line-height:1.2}
+  .muted{color:var(--ink-2)}
+
+  /* Calendar */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .cal-head h2{margin:0}
+  .iconbtn{border:1px solid var(--rule);background:var(--paper);border-radius:999px;min-width:40px;height:40px;cursor:pointer;font-weight:700;padding:0 12px}
+  .iconbtn:hover{border-color:var(--ink)}
+  .dow,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow span{font-size:.8rem;color:var(--ink-2);text-align:center;font-weight:600}
+  .days{margin-top:6px}
+  .day{
+    position:relative;aspect-ratio:1/1.08;border:1px solid var(--rule);border-radius:var(--radius-s);
+    background:var(--paper);overflow:hidden;cursor:pointer;padding:0;text-align:left;
+  }
+  .day:hover{border-color:var(--ink-2)}
+  .day .tide{position:absolute;left:0;right:0;bottom:0;background:var(--depth);opacity:.88;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+  .day .tide::before{content:"";position:absolute;left:0;right:0;top:-3px;height:6px;
+    background:radial-gradient(circle at 6px 6px, var(--depth) 5px, transparent 5.5px) 0 0/12px 6px repeat-x;}
+  .day .num{position:relative;z-index:1;display:block;padding:5px 7px;font-weight:700;font-variant-numeric:tabular-nums;font-size:.95rem}
+  .day.filled-hi .num{color:var(--paper)}
+  .day .plan{position:absolute;z-index:1;right:6px;bottom:4px;font-size:.68rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .day.filled-lo .plan, .day.filled-hi .plan{color:var(--paper)}
+  .day.out{opacity:.35}
+  .day.future{background:transparent;border-style:dashed}
+  .day.today{border:2px solid var(--ink)}
+  .day.selected{box-shadow:0 0 0 3px var(--signal)}
+  .day .flag{position:absolute;z-index:1;top:6px;right:6px;width:10px;height:10px;background:var(--signal);clip-path:polygon(0 0,100% 50%,0 100%)}
+  .day .shortdot{position:absolute;z-index:1;top:8px;right:20px;width:6px;height:6px;border-radius:50%;background:var(--buoy)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:.82rem;color:var(--ink-2)}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
+  @media(min-width:520px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{border-top:3px solid var(--ink);padding-top:6px}
+  .stat b{display:block;font-size:1.7rem;font-stretch:75%;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.1}
+  .stat span{font-size:.85rem;color:var(--ink-2)}
+  .bars{margin-top:16px;display:grid;gap:8px}
+  .bar{display:grid;grid-template-columns:minmax(0,9.5rem) 1fr auto;gap:10px;align-items:center;font-size:.9rem}
+  .bar .track{height:10px;background:var(--depth-soft);border-radius:999px;overflow:hidden}
+  .bar .fill{height:100%;background:var(--depth);border-radius:999px}
+  .bar .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .val{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+  /* Day panel */
+  .day-title{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:3px;background:var(--paper)}
+  .seg button{border:0;background:none;border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;color:var(--ink-2);font-size:.9rem}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+  .seg button[data-mode="short"][aria-pressed="true"]{background:var(--buoy)}
+  .meter{margin:14px 0 4px;height:12px;background:var(--depth-soft);border-radius:999px;overflow:hidden}
+  .meter div{height:100%;background:var(--depth);transition:width .4s ease}
+  .meter-text{font-size:.9rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .group{margin-top:16px}
+  .group h3{margin:0 0 6px;font-size:1rem;font-weight:700;font-stretch:100%}
+  .block{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+  .block:first-of-type{border-top:0}
+  .check{appearance:none;-webkit-appearance:none;width:28px;height:28px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);cursor:pointer;display:grid;place-items:center;margin:0}
+  .check:checked{background:var(--depth);border-color:var(--depth)}
+  .check:checked::after{content:"";width:10px;height:16px;border:solid var(--paper);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-2px)}
+  .check:disabled{opacity:.4;cursor:default}
+  .bname{font-weight:600;line-height:1.25}
+  .bname small{display:block;font-weight:400;color:var(--ink-2);font-size:.82rem}
+  .block.done .bname{color:var(--ink-2)}
+  .mins{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--ink-2)}
+  .mins input{width:58px;padding:6px 6px;border:1px solid var(--rule);border-radius:var(--radius-s);background:var(--paper);text-align:right;font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .chip{border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.9rem}
+  .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .chip.warn[aria-pressed="true"]{background:var(--buoy);border-color:var(--buoy)}
+  textarea{width:100%;min-height:84px;border:1px solid var(--rule);border-radius:var(--radius-s);background:var(--paper);padding:10px;resize:vertical}
+  .linkbtn{border:0;background:none;color:var(--depth);text-decoration:underline;cursor:pointer;padding:0;font-size:.9rem}
+  .empty{padding:18px 0;color:var(--ink-2)}
+  .sunday{margin-top:16px;background:var(--paper);border:1px dashed var(--depth);border-radius:var(--radius-s);padding:10px 12px;font-size:.92rem}
+
+  /* Courses */
+  .cols{display:grid;gap:18px}
+  @media(min-width:880px){.cols{grid-template-columns:1fr 1fr}}
+  .clist{list-style:none;margin:10px 0 0;padding:0}
+  .crow{border-top:1px solid var(--rule);padding:10px 0}
+  .crow:first-child{border-top:0}
+  .crow-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .cname{font-weight:650}
+  .cmeta{font-size:.85rem;color:var(--ink-2)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .btn{border:1px solid var(--ink);background:var(--paper);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:.88rem}
+  .btn.primary{background:var(--ink);color:var(--paper)}
+  .btn.danger{border-color:var(--buoy);color:var(--buoy)}
+  .btn.small{padding:4px 10px;font-size:.82rem}
+  .btn:disabled{opacity:.35;cursor:default}
+  .edit{margin-top:10px;display:grid;gap:10px}
+  .daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .daygrid label{font-size:.75rem;color:var(--ink-2);text-align:center}
+  .daygrid input{width:100%;padding:6px 2px;text-align:center;border:1px solid var(--rule);border-radius:var(--radius-s);background:var(--paper);font-variant-numeric:tabular-nums}
+  .field{display:grid;gap:4px;font-size:.9rem}
+  .field input,.field select{padding:8px 10px;border:1px solid var(--rule);border-radius:var(--radius-s);background:var(--paper)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .row .field{flex:1 1 140px}
+  .count{font-size:.85rem;color:var(--ink-2);font-weight:500}
+
+  /* Toast */
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;transition:transform .3s ease;z-index:10;max-width:calc(100% - 32px)}
+  .toast{visibility:hidden}
+  .toast.show{transform:translateX(-50%) translateY(0);visibility:visible}
+  @media(max-width:560px){.day .plan{display:none}.day .num{padding:4px 5px;font-size:.88rem}.days,.dow{gap:4px}}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <h1 class="title">Shipwright Log</h1>
+      <p class="sub">Daily study tracker for Gbanjah</p>
+    </div>
+    <div class="week" id="weekBadge" aria-live="polite"></div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true" data-tab="log">Log</button>
+    <button role="tab" aria-selected="false" data-tab="courses">Courses</button>
+    <button role="tab" aria-selected="false" data-tab="settings">Plan &amp; backup</button>
+  </nav>
+
+  <div class="trial" id="trialBar" hidden></div>
+
+  <!-- LOG -->
+  <section id="tab-log">
+    <div class="grid">
+      <div class="panel">
+        <div class="cal-head">
+          <button class="iconbtn" data-act="prev-month" aria-label="Previous month">&lsaquo;</button>
+          <h2 id="monthTitle"></h2>
+          <div style="display:flex;gap:6px">
+            <button class="iconbtn" data-act="today">Today</button>
+            <button class="iconbtn" data-act="next-month" aria-label="Next month">&rsaquo;</button>
+          </div>
+        </div>
+        <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div class="days" id="days" role="grid" aria-label="Calendar"></div>
+        <div class="legend">
+          <span><i style="background:var(--depth)"></i>Water level shows minutes done</span>
+          <span><i style="background:var(--signal);clip-path:polygon(0 0,100% 50%,0 100%)"></i>Day kept (70%+)</span>
+          <span><i style="background:var(--buoy);border-radius:50%"></i>Short day</span>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="panel" id="dayPanel" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- COURSES -->
+  <section id="tab-courses" hidden>
+    <div class="cols">
+      <div class="panel">
+        <h2>Active <span class="count" id="countActive"></span></h2>
+        <p class="muted">These are on your daily plan. Finish one before you add another.</p>
+        <ul class="clist" id="listActive"></ul>
+      </div>
+      <div>
+        <div class="panel">
+          <h2>Up next <span class="count" id="countQueue"></span></h2>
+          <p class="muted">Your queue, in order. When an active course finishes, start the top one.</p>
+          <ul class="clist" id="listQueue"></ul>
+        </div>
+        <div class="panel" style="margin-top:18px">
+          <h2>Someday <span class="count" id="countWish"></span></h2>
+          <p class="muted">Courses you want to take after the queue.</p>
+          <ul class="clist" id="listWish"></ul>
+          <form id="addForm" class="edit" autocomplete="off">
+            <div class="row">
+              <label class="field">Course name
+                <input name="name" required maxlength="80" placeholder="e.g. Kubernetes for beginners">
+              </label>
+              <label class="field" style="flex:0 1 150px">Add to
+                <select name="status"><option value="wish">Someday</option><option value="queue">Up next</option></select>
+              </label>
+            </div>
+            <label class="field">Link or note (optional)
+              <input name="note" maxlength="200" placeholder="Udemy, TryHackMe, YouTube…">
+            </label>
+            <div><button class="btn primary" type="submit">Add course</button></div>
+          </form>
+        </div>
+        <div class="panel" style="margin-top:18px">
+          <h2>Finished <span class="count" id="countDone"></span></h2>
+          <ul class="clist" id="listDone"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" hidden>
+    <div class="cols">
+      <div class="panel">
+        <h2>Plan style</h2>
+        <p class="muted">Switch between doing every active course daily, or alternating the heavy ones. This changes today and future days only. Days you've already logged keep their plan.</p>
+        <div class="chips" style="margin-top:10px">
+          <button class="btn primary" data-act="preset-daily">Use the daily plan</button>
+          <button class="btn" data-act="preset-alt">Use the alternating plan</button>
+        </div>
+        <p class="muted" style="margin-top:12px;font-size:.9rem">Daily: A+ 40 (morning), JavaScript 30, freeCodeCamp 20, TCM 50, Python 50, AI Coder 40. Short days cut TCM and Python to 30.<br>
+        Alternating: A+ and Python on Mon, Wed, Fri; TCM and AI Coder on Tue, Thu.</p>
+        <h2 style="margin-top:22px">Two-week trial</h2>
+        <p class="muted" id="trialText"></p>
+        <button class="btn" data-act="restart-trial">Restart trial from today</button>
+      </div>
+      <div class="panel">
+        <h2>Backup and move devices</h2>
+        <p class="muted">Your log is saved in this browser only. Export it to keep a backup, or to move it between your phone and laptop: export on one, import on the other.</p>
+        <p id="lastExport" class="muted" style="font-size:.9rem"></p>
+        <div class="chips">
+          <button class="btn primary" data-act="export">Export backup file</button>
+          <button class="btn" data-act="copy">Copy backup as text</button>
+          <label class="btn" style="display:inline-block">Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        </div>
+        <label class="field" style="margin-top:14px">Or paste backup text
+          <textarea id="pasteBox" placeholder='{"version":1,...}'></textarea>
+        </label>
+        <div style="margin-top:8px"><button class="btn" data-act="paste-import">Import pasted text</button></div>
+        <h2 style="margin-top:22px">Start over</h2>
+        <p class="muted">Erase every log and course in this browser and go back to the starting plan.</p>
+        <button class="btn danger" data-act="wipe">Erase everything</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const KEY = 'shipwright-log-v1';
+  const ANCHOR_MONDAY = new Date(2026, 10, 30); // Mon 30 Nov 2026 = Week 102
+  const ANCHOR_WEEK = 102;
+  const SLOTS = { morning: 'Morning', evening: 'Evening', day: 'Any time' };
+  const DOW_LABEL = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const KEPT = 0.7;
+
+  // ---------- dates ----------
+  const pad = n => String(n).padStart(2, '0');
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const parseKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+  const todayKey = () => keyOf(new Date());
+  const mondayOf = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay()+6)%7));
+  const weekNo = d => ANCHOR_WEEK + Math.round((mondayOf(d) - ANCHOR_MONDAY) / (7*864e5));
+  const fmtLong = d => d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
+  const fmtShort = d => d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+  const hrs = m => m >= 60 ? `${Math.floor(m/60)}h${m%60 ? ' '+(m%60)+'m' : ''}` : `${m}m`;
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // ---------- default data ----------
+  // plan arrays are indexed by getDay(): 0 Sun … 6 Sat
+  const wkd = m => [0,m,m,m,m,m,0];
+  function defaultCourses() {
+    const a = (id, name, slot, plan, short = null, note = '') => ({ id, name, slot, plan, short, note, status: 'active' });
+    const q = (name, note = '') => ({ id: uid(), name, note, status: 'queue', slot: 'evening', plan: wkd(30), short: null });
+    const list = [
+      a('aplus', 'A+ (CompTIA)', 'morning', wkd(40)),
+      a('js', 'JavaScript', 'evening', wkd(30)),
+      a('fcc', 'freeCodeCamp', 'evening', wkd(20)),
+      a('tcm', 'TCM Practical Help Desk', 'evening', wkd(50), 30, 'IT Support'),
+      a('py', 'Python, Dr. Angela', 'evening', wkd(50), 30, '100 Days of Code'),
+      a('aic', 'AI Coder, Ed Donner', 'evening', [0,40,40,40,40,40,30]),
+      a('proj', 'Project', 'day', [45,0,0,0,0,0,90]),
+      a('hack', 'Ethical Hacking labs', 'day', [0,0,0,0,0,0,60], null, 'Kali VM'),
+      a('review', 'Weekly recall review', 'day', [30,0,0,0,0,0,0], null, 'Blank page: write what you remember'),
+      q('Shipwright Dev Academy', 'Full software engineering path'),
+      q('CCNA'), q('Cloud Hacking'), q('PHP'), q('AI/LLM Pentesting, Martin Voelk', 'Udemy'),
+      q('Antigravity'), q('Mimo'), q('French'),
+      { ...q('DevOps', 'Udemy DevOps course'), status: 'wish' },
+    ];
+    list.forEach((c, i) => c.order = i);
+    return list;
+  }
+  function defaultState() {
+    return { version: 1, courses: defaultCourses(), logs: {}, settings: { trialStart: todayKey(), lastExport: null } };
+  }
+
+  // ---------- storage ----------
+  let state;
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return defaultState();
+      const s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.courses) || typeof s.logs !== 'object') throw new Error('bad shape');
+      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null }, s.settings || {});
+      return s;
+    } catch (e) {
+      console.warn('Starting fresh, saved data unreadable:', e);
+      return defaultState();
+    }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { toast("Couldn't save. This browser is blocking storage — export a backup now."); }
+  }
+  state = load(); save();
+
+  // ---------- plan logic ----------
+  const activeCourses = () => state.courses.filter(c => c.status === 'active').sort((a,b) => a.order - b.order);
+  const slotRank = s => ({ morning: 0, evening: 1, day: 2 }[s] ?? 3);
+
+  function templateBlocks(date, short) {
+    const dow = date.getDay();
+    return activeCourses()
+      .filter(c => (c.plan?.[dow] || 0) > 0)
+      .sort((a,b) => slotRank(a.slot) - slotRank(b.slot) || a.order - b.order)
+      .map(c => {
+        const full = c.plan[dow];
+        const planned = short && c.short ? Math.min(c.short, full) : full;
+        return { cid: c.id, name: c.name, slot: c.slot, planned, actual: null, done: false };
+      });
+  }
+  function viewEntry(k) {
+    if (state.logs[k]) return state.logs[k];
+    return { short: false, blocks: templateBlocks(parseKey(k), false), recharge: [], feel: null, note: '', virtual: true };
+  }
+  function ensureEntry(k) {
+    if (!state.logs[k]) { const v = viewEntry(k); delete v.virtual; state.logs[k] = v; }
+    return state.logs[k];
+  }
+  function dayStats(k) {
+    const e = viewEntry(k);
+    const planned = e.blocks.reduce((s,b) => s + (b.planned||0), 0);
+    const done = e.blocks.reduce((s,b) => s + (b.done ? (b.actual ?? b.planned ?? 0) : 0), 0);
+    const ratio = planned ? Math.min(1, done / planned) : 0;
+    return { planned, done, ratio, kept: planned > 0 && ratio >= KEPT, short: !!e.short, logged: !e.virtual };
+  }
+  function currentStreak() {
+    let d = new Date(); let n = 0;
+    if (!dayStats(keyOf(d)).kept) d = addDays(d, -1);
+    for (let i = 0; i < 1500; i++) {
+      const s = dayStats(keyOf(d));
+      if (s.planned === 0 && !s.logged) { d = addDays(d, -1); continue; }
+      if (!s.kept) break;
+      n++; d = addDays(d, -1);
+    }
+    return n;
+  }
+  function bestStreak() {
+    const keys = Object.keys(state.logs).sort();
+    if (!keys.length) return 0;
+    let d = parseKey(keys[0]); const end = new Date(); let best = 0, run = 0;
+    while (d <= end) {
+      const s = dayStats(keyOf(d));
+      if (s.planned === 0 && !s.logged) { d = addDays(d, 1); continue; }
+      run = s.kept ? run + 1 : 0; best = Math.max(best, run); d = addDays(d, 1);
+    }
+    return best;
+  }
+
+  // ---------- UI state ----------
+  let view = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: todayKey(), editing: null };
+
+  // ---------- render: header & trial ----------
+  function renderHeader() {
+    const sel = parseKey(view.selected);
+    document.getElementById('weekBadge').innerHTML = `Week ${weekNo(sel)}<small>${fmtShort(mondayOf(sel))} to ${fmtShort(addDays(mondayOf(sel),6))}</small>`;
+    const start = parseKey(state.settings.trialStart);
+    const dayN = Math.floor((parseKey(todayKey()) - start) / 864e5) + 1;
+    const bar = document.getElementById('trialBar');
+    const end = addDays(start, 13);
+    if (dayN >= 1 && dayN <= 14) {
+      bar.hidden = false;
+      bar.innerHTML = `<span><b>Trial day ${dayN} of 14.</b> Doing every course daily until ${fmtShort(end)}. On Sundays, check your recall and how you feel.</span>`;
+    } else if (dayN > 14 && dayN <= 21) {
+      bar.hidden = false;
+      bar.innerHTML = `<span><b>Trial finished.</b> Headaches or weak recall? Switch to the alternating plan under Plan &amp; backup. Feeling good? Keep going.</span>`;
+    } else bar.hidden = true;
+    document.getElementById('trialText').textContent =
+      `Started ${fmtShort(start)}, ends ${fmtShort(end)}. If you get headaches, feel drained at work, or can't recall much at your Sunday review, switch to the alternating plan.`;
+  }
+
+  // ---------- render: calendar ----------
+  function renderCalendar() {
+    const m = view.month;
+    document.getElementById('monthTitle').textContent = m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    const first = mondayOf(m);
+    const tk = todayKey();
+    let html = '';
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(first, i);
+      if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+      const k = keyOf(d);
+      const s = dayStats(k);
+      const future = k > tk;
+      const pct = future ? 0 : Math.round(s.ratio * 100);
+      const cls = ['day',
+        d.getMonth() !== m.getMonth() && 'out',
+        future && 'future',
+        k === tk && 'today',
+        k === view.selected && 'selected',
+        pct >= 35 && pct < 70 && 'filled-lo',
+        pct >= 70 && 'filled-hi'].filter(Boolean).join(' ');
+      const label = `${fmtLong(d)}. ${future ? `Planned ${s.planned} minutes` : `${s.done} of ${s.planned} minutes done`}${s.kept ? ', kept' : ''}${s.short ? ', short day' : ''}`;
+      html += `<button class="${cls}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k===view.selected}">
+        ${pct ? `<span class="tide" style="height:${pct}%"></span>` : ''}
+        <span class="num">${d.getDate()}</span>
+        ${s.kept && !future ? '<span class="flag"></span>' : ''}
+        ${s.short ? '<span class="shortdot"></span>' : ''}
+        ${s.planned ? `<span class="plan">${future ? hrs(s.planned) : (s.done ? hrs(s.done) : '')}</span>` : ''}
+      </button>`;
+    }
+    document.getElementById('days').innerHTML = html;
+  }
+
+  // ---------- render: stats ----------
+  function renderStats() {
+    const m = view.month; const tk = todayKey();
+    let total = 0, kept = 0, counted = 0; const per = {};
+    for (let d = new Date(m); d.getMonth() === m.getMonth(); d = addDays(d,1)) {
+      const k = keyOf(d); if (k > tk) break;
+      const s = dayStats(k); total += s.done;
+      if (s.planned) { counted++; if (s.kept) kept++; }
+      const e = state.logs[k];
+      if (e) e.blocks.forEach(b => { if (b.done) per[b.name] = (per[b.name]||0) + (b.actual ?? b.planned ?? 0); });
+    }
+    document.getElementById('stats').innerHTML = `
+      <div class="stat"><b>${hrs(total)}</b><span>studied this month</span></div>
+      <div class="stat"><b>${kept}<span style="font-size:1rem;color:var(--ink-2)">/${counted}</span></b><span>days kept</span></div>
+      <div class="stat"><b>${currentStreak()}</b><span>day streak</span></div>
+      <div class="stat"><b>${bestStreak()}</b><span>best streak</span></div>`;
+    const rows = Object.entries(per).sort((a,b) => b[1]-a[1]);
+    const max = rows[0]?.[1] || 1;
+    document.getElementById('bars').innerHTML = rows.length
+      ? rows.map(([n,v]) => `<div class="bar"><span class="name" title="${esc(n)}">${esc(n)}</span><span class="track"><span class="fill" style="display:block;width:${Math.round(v/max*100)}%"></span></span><span class="val">${hrs(v)}</span></div>`).join('')
+      : `<p class="muted" style="margin:0">Tick off your first block and your hours per course show up here.</p>`;
+  }
+
+  // ---------- render: day panel ----------
+  function renderDay() {
+    const k = view.selected; const d = parseKey(k); const e = viewEntry(k); const s = dayStats(k);
+    const future = k > todayKey();
+    const groups = {};
+    e.blocks.forEach((b, i) => (groups[b.slot] = groups[b.slot] || []).push([b, i]));
+    const groupHtml = Object.keys(groups).sort((a,b) => slotRank(a)-slotRank(b)).map(slot => `
+      <div class="group"><h3>${SLOTS[slot] || 'Other'}</h3>
+        ${groups[slot].map(([b,i]) => `
+          <div class="block ${b.done ? 'done' : ''}">
+            <input type="checkbox" class="check" data-block="${i}" ${b.done ? 'checked' : ''} ${future ? 'disabled' : ''} aria-label="Mark ${esc(b.name)} done">
+            <div class="bname">${esc(b.name)}<small>${b.planned} min planned</small></div>
+            ${future ? '' : `<label class="mins"><input type="number" inputmode="numeric" min="0" max="600" data-actual="${i}" value="${b.actual ?? ''}" placeholder="${b.planned}" aria-label="Minutes done on ${esc(b.name)}">min</label>`}
+          </div>`).join('')}
+      </div>`).join('');
+
+    const recharge = ['Bible','Music','Art'];
+    const feels = [['fresh','Fresh'],['okay','Okay'],['tired','Tired'],['headache','Headache']];
+    const isSunday = d.getDay() === 0;
+
+    document.getElementById('dayPanel').innerHTML = `
+      <div class="day-title">
+        <div><h2>${fmtLong(d)}</h2><span class="muted">Week ${weekNo(d)}${k === todayKey() ? ', today' : ''}</span></div>
+        <div class="seg" role="group" aria-label="Day length">
+          <button data-mode="full" aria-pressed="${!e.short}">Full day</button>
+          <button data-mode="short" aria-pressed="${!!e.short}">Short day</button>
+        </div>
+      </div>
+      ${e.blocks.length ? `
+        <div class="meter" aria-hidden="true"><div style="width:${future?0:Math.round(s.ratio*100)}%"></div></div>
+        <div class="meter-text">${future ? `${hrs(s.planned)} planned` : `${s.done} of ${s.planned} min done${s.kept ? ', day kept' : `, ${Math.max(0, Math.ceil(s.planned*KEPT) - s.done)} min to keep the day`}`}</div>
+        ${groupHtml}` : `<p class="empty">Nothing planned for this day. Rest, or pick something from your queue.</p>`}
+      ${isSunday ? `<div class="sunday"><b>Sunday recall check.</b> Without notes, write down what you remember from this week's lessons. Then check the gaps. Use the notes box below.</div>` : ''}
+      <div class="group"><h3>Recharge</h3>
+        <div class="chips">${recharge.map(r => `<button class="chip" data-recharge="${r}" aria-pressed="${e.recharge.includes(r)}" ${future?'disabled':''}>${r}</button>`).join('')}</div>
+      </div>
+      <div class="group"><h3>How did you feel?</h3>
+        <div class="chips">${feels.map(([v,l]) => `<button class="chip ${v==='headache'?'warn':''}" data-feel="${v}" aria-pressed="${e.feel===v}" ${future?'disabled':''}>${l}</button>`).join('')}</div>
+      </div>
+      <div class="group"><h3>Notes</h3>
+        <textarea id="noteBox" placeholder="What did you learn? What was hard?" ${future?'disabled':''}>${esc(e.note)}</textarea>
+      </div>
+      ${!e.virtual ? `<p style="margin:12px 0 0"><button class="linkbtn" data-act="reset-day">Reset this day to the current plan</button></p>` : ''}`;
+  }
+
+  // ---------- render: courses ----------
+  function courseMeta(c) {
+    const days = c.plan.map((m,i) => m ? `${DOW_LABEL[i]} ${m}` : null).filter(Boolean);
+    return `${SLOTS[c.slot] || ''}: ${days.join(', ') || 'no days set'}${c.short ? `. Short day ${c.short}` : ''}`;
+  }
+  function renderCourses() {
+    const by = st => state.courses.filter(c => c.status === st).sort((a,b) => a.order - b.order);
+    const act = by('active'), q = by('queue'), w = by('wish'), done = by('done');
+    document.getElementById('countActive').textContent = `(${act.length})`;
+    document.getElementById('countQueue').textContent = `(${q.length})`;
+    document.getElementById('countWish').textContent = `(${w.length})`;
+    document.getElementById('countDone').textContent = `(${done.length})`;
+
+    document.getElementById('listActive').innerHTML = act.map(c => `
+      <li class="crow">
+        <div class="crow-top">
+          <div><div class="cname">${esc(c.name)}</div><div class="cmeta">${esc(courseMeta(c))}</div></div>
+          <div class="acts">
+            <button class="btn small" data-edit="${c.id}" aria-expanded="${view.editing===c.id}">${view.editing===c.id ? 'Close' : 'Edit'}</button>
+          </div>
+        </div>
+        ${view.editing === c.id ? editForm(c) : ''}
+      </li>`).join('') || `<li class="empty">No active courses. Start one from Up next.</li>`;
+
+    const listRow = (c, i, arr, kind) => `
+      <li class="crow"><div class="crow-top">
+        <div><div class="cname">${esc(c.name)}</div>${c.note ? `<div class="cmeta">${esc(c.note)}</div>` : ''}</div>
+        <div class="acts">
+          <button class="btn small" data-move="${c.id}" data-dir="-1" ${i===0?'disabled':''} aria-label="Move ${esc(c.name)} up">Up</button>
+          <button class="btn small" data-move="${c.id}" data-dir="1" ${i===arr.length-1?'disabled':''} aria-label="Move ${esc(c.name)} down">Down</button>
+          ${kind === 'queue'
+            ? `<button class="btn small primary" data-start="${c.id}">Start now</button><button class="btn small" data-status="${c.id}" data-to="wish">To someday</button>`
+            : `<button class="btn small" data-status="${c.id}" data-to="queue">To up next</button><button class="btn small danger" data-remove="${c.id}">Remove</button>`}
+        </div></div></li>`;
+    document.getElementById('listQueue').innerHTML = q.map((c,i,a) => listRow(c,i,a,'queue')).join('') || `<li class="empty">Queue is empty. Move something up from Someday.</li>`;
+    document.getElementById('listWish').innerHTML = w.map((c,i,a) => listRow(c,i,a,'wish')).join('') || `<li class="empty">Add courses you want to take later.</li>`;
+    document.getElementById('listDone').innerHTML = done.map(c => `
+      <li class="crow"><div class="crow-top"><div><div class="cname">${esc(c.name)}</div><div class="cmeta">Finished ${c.finishedOn ? fmtShort(parseKey(c.finishedOn)) : ''}</div></div>
+      <div class="acts"><button class="btn small" data-status="${c.id}" data-to="active">Undo</button></div></div></li>`).join('') || `<li class="empty">Your finished courses land here.</li>`;
+  }
+  function editForm(c) {
+    const order = [1,2,3,4,5,6,0];
+    return `<form class="edit" data-form="${c.id}" autocomplete="off">
+      <label class="field">Name<input name="name" value="${esc(c.name)}" maxlength="80" required></label>
+      <div class="row">
+        <label class="field">When<select name="slot">${Object.entries(SLOTS).map(([v,l]) => `<option value="${v}" ${c.slot===v?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label class="field">Short day minutes<input name="short" type="number" min="0" max="600" inputmode="numeric" value="${c.short ?? ''}" placeholder="same"></label>
+      </div>
+      <div><span class="field">Minutes per day</span>
+        <div class="daygrid">${order.map(i => `<label>${DOW_LABEL[i]}<input name="d${i}" type="number" min="0" max="600" inputmode="numeric" value="${c.plan[i] || ''}" placeholder="0"></label>`).join('')}</div>
+      </div>
+      <div class="acts" style="justify-content:flex-start">
+        <button class="btn primary small" type="submit">Save changes</button>
+        <button class="btn small" type="button" data-status="${c.id}" data-to="done">Mark finished</button>
+        <button class="btn small" type="button" data-status="${c.id}" data-to="queue">Pause to up next</button>
+      </div>
+    </form>`;
+  }
+
+  function renderBackupInfo() {
+    const le = state.settings.lastExport;
+    const days = le ? Math.floor((Date.now() - le) / 864e5) : null;
+    document.getElementById('lastExport').textContent = le
+      ? `Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago'}.${days >= 7 ? ' Time for a fresh one.' : ''}`
+      : 'No backup yet. Export one this week.';
+  }
+
+  function renderAll() { renderHeader(); renderCalendar(); renderStats(); renderDay(); renderCourses(); renderBackupInfo(); }
+
+  // ---------- toast ----------
+  let tTimer;
+  function toast(msg) {
+    const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(tTimer); tTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  // ---------- actions ----------
+  function setDayMode(short) {
+    const e = ensureEntry(view.selected);
+    if (!!e.short === short) return;
+    const prev = Object.fromEntries(e.blocks.map(b => [b.cid, b]));
+    e.short = short;
+    e.blocks = templateBlocks(parseKey(view.selected), short).map(b => prev[b.cid] ? { ...b, done: prev[b.cid].done, actual: prev[b.cid].actual } : b);
+    save(); renderAll();
+    toast(short ? 'Short day: TCM and Python cut to 30 min' : 'Full day plan restored');
+  }
+  function applyPreset(kind) {
+    const set = (id, plan, short) => { const c = state.courses.find(x => x.id === id); if (c) { c.plan = plan; if (short !== undefined) c.short = short; } };
+    if (kind === 'daily') {
+      set('aplus', wkd(40)); set('tcm', wkd(50), 30); set('py', wkd(50), 30); set('aic', [0,40,40,40,40,40,30]);
+    } else {
+      set('aplus', [0,45,0,45,0,45,0]); set('tcm', [0,0,45,0,45,0,0], null); set('py', [0,40,0,40,0,40,0], null); set('aic', [0,0,40,0,40,0,30]);
+    }
+    // refresh today if it hasn't been touched
+    const t = state.logs[todayKey()];
+    if (t && !t.blocks.some(b => b.done)) delete state.logs[todayKey()];
+    save(); renderAll();
+    toast(kind === 'daily' ? 'Daily plan on' : 'Alternating plan on');
+  }
+  function reorder(id, dir) {
+    const c = state.courses.find(x => x.id === id); if (!c) return;
+    const list = state.courses.filter(x => x.status === c.status).sort((a,b) => a.order - b.order);
+    const i = list.indexOf(c), j = i + dir; if (j < 0 || j >= list.length) return;
+    [list[i].order, list[j].order] = [list[j].order, list[i].order];
+    save(); renderCourses();
+  }
+  function setStatus(id, to) {
+    const c = state.courses.find(x => x.id === id); if (!c) return;
+    c.status = to;
+    c.order = Math.max(0, ...state.courses.filter(x => x.status === to && x !== c).map(x => x.order + 1));
+    if (to === 'done') { c.finishedOn = todayKey(); toast(`${c.name} finished. Start the next course from Up next.`); }
+    else if (to === 'active') toast(`${c.name} is on your daily plan`);
+    else if (to === 'queue') toast(`${c.name} moved to Up next`);
+    else toast(`${c.name} moved to Someday`);
+    if (view.editing === id) view.editing = null;
+    const t = state.logs[todayKey()];
+    if (t && !t.blocks.some(b => b.done)) delete state.logs[todayKey()];
+    save(); renderAll();
+  }
+  function exportData() {
+    state.settings.lastExport = Date.now(); save();
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `shipwright-log-${todayKey()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    renderBackupInfo(); toast('Backup file downloaded');
+  }
+  function importText(text) {
+    try {
+      const s = JSON.parse(text);
+      if (!s || !Array.isArray(s.courses) || typeof s.logs !== 'object') throw new Error('shape');
+      if (!confirm(`Replace this browser's log with the backup? It has ${Object.keys(s.logs).length} logged days and ${s.courses.length} courses.`)) return;
+      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null }, s.settings || {});
+      state = s; save(); renderAll(); toast('Backup imported');
+    } catch (e) { toast("That isn't a Shipwright Log backup. Export one from the other device and try again."); }
+  }
+
+  // ---------- events ----------
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest('button, [data-day]'); if (!t) return;
+    if (t.dataset.tab) {
+      document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b === t));
+      ['log','courses','settings'].forEach(n => document.getElementById('tab-'+n).hidden = n !== t.dataset.tab);
+      return;
+    }
+    if (t.dataset.day) {
+      view.selected = t.dataset.day; renderHeader(); renderCalendar(); renderDay();
+      if (window.innerWidth < 880) document.getElementById('dayPanel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    if (t.dataset.mode) return setDayMode(t.dataset.mode === 'short');
+    if (t.dataset.recharge) { const e = ensureEntry(view.selected); const r = t.dataset.recharge; e.recharge = e.recharge.includes(r) ? e.recharge.filter(x => x !== r) : [...e.recharge, r]; save(); renderDay(); return; }
+    if (t.dataset.feel) { const e = ensureEntry(view.selected); e.feel = e.feel === t.dataset.feel ? null : t.dataset.feel; save(); renderDay(); if (e.feel === 'headache') toast('Noted. Take a screen break and drink some water.'); return; }
+    if (t.dataset.edit) { view.editing = view.editing === t.dataset.edit ? null : t.dataset.edit; renderCourses(); return; }
+    if (t.dataset.move) return reorder(t.dataset.move, Number(t.dataset.dir));
+    if (t.dataset.start) {
+      const c = state.courses.find(x => x.id === t.dataset.start);
+      if (c && confirm(`Start ${c.name} now? It goes on your plan at 30 min on weekdays; edit the times after.`)) { setStatus(c.id, 'active'); view.editing = c.id; renderCourses(); }
+      return;
+    }
+    if (t.dataset.status) return setStatus(t.dataset.status, t.dataset.to);
+    if (t.dataset.remove) {
+      const c = state.courses.find(x => x.id === t.dataset.remove);
+      if (c && confirm(`Remove ${c.name} from your list?`)) { state.courses = state.courses.filter(x => x !== c); save(); renderCourses(); toast(`${c.name} removed`); }
+      return;
+    }
+    switch (t.dataset.act) {
+      case 'prev-month': view.month = new Date(view.month.getFullYear(), view.month.getMonth()-1, 1); renderCalendar(); renderStats(); break;
+      case 'next-month': view.month = new Date(view.month.getFullYear(), view.month.getMonth()+1, 1); renderCalendar(); renderStats(); break;
+      case 'today': { const n = new Date(); view.month = new Date(n.getFullYear(), n.getMonth(), 1); view.selected = todayKey(); renderAll(); break; }
+      case 'reset-day':
+        if (confirm('Reset this day to the current plan? Ticks and minutes for this day will be cleared.')) { delete state.logs[view.selected]; save(); renderAll(); toast('Day reset'); }
+        break;
+      case 'preset-daily': applyPreset('daily'); break;
+      case 'preset-alt': applyPreset('alt'); break;
+      case 'restart-trial': state.settings.trialStart = todayKey(); save(); renderHeader(); toast('Trial restarted'); break;
+      case 'export': exportData(); break;
+      case 'copy':
+        navigator.clipboard?.writeText(JSON.stringify(state)).then(() => { state.settings.lastExport = Date.now(); save(); renderBackupInfo(); toast('Backup copied. Paste it on your other device.'); })
+          .catch(() => toast("Couldn't copy. Use Export backup file instead."));
+        break;
+      case 'paste-import': { const v = document.getElementById('pasteBox').value.trim(); if (v) importText(v); else toast('Paste the backup text first'); break; }
+      case 'wipe':
+        if (confirm('Erase every log and course in this browser? Export a backup first if you might want it back.')) { state = defaultState(); save(); renderAll(); toast('Started fresh'); }
+        break;
+    }
+  });
+
+  document.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.matches('.check[data-block]')) {
+      const e = ensureEntry(view.selected); const b = e.blocks[Number(t.dataset.block)]; if (!b) return;
+      b.done = t.checked; save();
+      renderDay(); renderCalendar(); renderStats();
+      const s = dayStats(view.selected);
+      if (t.checked && s.kept && s.done - (b.actual ?? b.planned) < Math.ceil(s.planned*KEPT)) toast('Day kept. Nice work.');
+      return;
+    }
+    if (t.matches('[data-actual]')) {
+      const e = ensureEntry(view.selected); const b = e.blocks[Number(t.dataset.actual)]; if (!b) return;
+      const v = t.value === '' ? null : Math.max(0, Math.min(600, Math.round(Number(t.value))));
+      b.actual = Number.isFinite(v) ? v : null;
+      if (b.actual > 0) b.done = true;
+      save(); renderDay(); renderCalendar(); renderStats();
+      return;
+    }
+    if (t.id === 'importFile' && t.files?.[0]) {
+      const r = new FileReader(); r.onload = () => importText(r.result); r.readAsText(t.files[0]); t.value = '';
+    }
+  });
+
+  let noteTimer;
+  document.addEventListener('input', ev => {
+    if (ev.target.id !== 'noteBox') return;
+    clearTimeout(noteTimer);
+    const val = ev.target.value;
+    noteTimer = setTimeout(() => { ensureEntry(view.selected).note = val; save(); }, 400);
+  });
+
+  document.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const f = ev.target;
+    if (f.id === 'addForm') {
+      const el = f.elements;
+      const name = el['name'].value.trim(); if (!name) return;
+      const status = el['status'].value;
+      state.courses.push({ id: uid(), name, note: el['note'].value.trim(), status, slot: 'evening', plan: wkd(30), short: null,
+        order: Math.max(0, ...state.courses.filter(x => x.status === status).map(x => x.order + 1)) });
+      save(); f.reset(); renderCourses(); toast(`${name} added to ${status === 'queue' ? 'Up next' : 'Someday'}`);
+      return;
+    }
+    if (f.dataset.form) {
+      const c = state.courses.find(x => x.id === f.dataset.form); if (!c) return;
+      const el = f.elements;
+      c.name = el['name'].value.trim() || c.name;
+      c.slot = el['slot'].value;
+      c.short = el['short'].value === '' ? null : Math.max(0, Number(el['short'].value));
+      c.plan = [0,1,2,3,4,5,6].map(i => Math.max(0, Math.min(600, Number(el['d'+i].value) || 0)));
+      const t = state.logs[todayKey()];
+      if (t && !t.blocks.some(b => b.done)) delete state.logs[todayKey()];
+      view.editing = null; save(); renderAll(); toast(`${c.name} saved`);
+    }
+  });
+
+  // Refresh when the tab comes back after midnight
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
