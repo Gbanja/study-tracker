@@ -1,0 +1,513 @@
+{
+ "meta": {
+  "project": "Shipwright Log",
+  "owner": "Gbanjah Campbell",
+  "headline": "How Shipwright Log works",
+  "tagline": "A plain-language guide to the study tracker: one file, one state object, and every click explained.",
+  "version": "v1.1.0",
+  "accent": "#3E6E8E"
+ },
+ "groups": {
+  "core": "App",
+  "docs": "Docs",
+  "tools": "Config"
+ },
+ "chapters": [
+  {
+   "id": "start",
+   "title": "Start here",
+   "lead": "What Shipwright Log is, who it's for, and how to read this book.",
+   "html": "<p><b>Shipwright Log</b> is Gbanjah's daily study tracker. It answers one question every evening: <i>what do I study today, and for how long?</i> You tick off each block as you go, the calendar fills up like water, and your other courses wait in a queue until there's room for them.</p><p>It runs entirely in your browser. There's no server, no account and no database. The whole app is one file, <code>index.html</code>, published by GitHub Pages at <a href=\"https://gbanja.github.io/study-tracker/\">gbanja.github.io/study-tracker</a>.</p><h3>The 60-second tour</h3><ul><li><b>Log tab:</b> a month calendar, your stats, and the selected day's plan.</li><li><b>Courses tab:</b> Active, Up next, Someday and Finished.</li><li><b>Plan &amp; backup tab:</b> daily or alternating plan, study week, trial, and export/import.</li></ul><div class=\"callout\">Read <a href=\"#big-picture\">The big picture</a> and <a href=\"#journeys\">Follow a click</a> first. Then use search (press <code>/</code>) to jump to any function or term.</div>"
+  },
+  {
+   "id": "big-picture",
+   "title": "The big picture",
+   "lead": "One file, one state object, one browser.",
+   "html": "<figure class=\"diagram\"><svg viewBox=\"0 0 660 230\" role=\"img\" aria-label=\"GitHub Pages serves index.html to your browser, which reads and writes localStorage and can export a backup file\"><defs><marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" class=\"svg-sub\"/></marker></defs>\n<rect class=\"svg-box\" x=\"10\" y=\"80\" width=\"160\" height=\"66\" rx=\"12\"/><text class=\"svg-text\" x=\"90\" y=\"108\" text-anchor=\"middle\">GitHub Pages</text><text class=\"svg-sub\" x=\"90\" y=\"128\" text-anchor=\"middle\">serves index.html</text>\n<path class=\"svg-line\" d=\"M170 113 H 235\" marker-end=\"url(#arrow)\"/>\n<rect class=\"svg-accent\" x=\"240\" y=\"70\" width=\"190\" height=\"86\" rx=\"12\"/><text class=\"svg-text\" x=\"335\" y=\"102\" text-anchor=\"middle\">index.html in browser</text><text class=\"svg-sub\" x=\"335\" y=\"122\" text-anchor=\"middle\">state → render → events</text><text class=\"svg-sub\" x=\"335\" y=\"140\" text-anchor=\"middle\">one file: HTML + CSS + JS</text>\n<path class=\"svg-line\" d=\"M430 95 H 495\" marker-end=\"url(#arrow)\"/><path class=\"svg-line\" d=\"M495 115 H 432\" marker-end=\"url(#arrow)\"/>\n<rect class=\"svg-box\" x=\"500\" y=\"66\" width=\"150\" height=\"66\" rx=\"12\"/><text class=\"svg-text\" x=\"575\" y=\"94\" text-anchor=\"middle\">localStorage</text><text class=\"svg-sub\" x=\"575\" y=\"114\" text-anchor=\"middle\">shipwright-log-v1</text>\n<path class=\"svg-line\" d=\"M335 156 V 185\" marker-end=\"url(#arrow)\"/>\n<rect class=\"svg-box\" x=\"250\" y=\"188\" width=\"170\" height=\"38\" rx=\"10\"/><text class=\"svg-text\" x=\"335\" y=\"212\" text-anchor=\"middle\">Backup .json file</text>\n</svg><figcaption>The app downloads once, then everything happens inside your browser. Backups move data between devices.</figcaption></figure><p><b>GitHub Pages</b> stores the repo's files and serves them over HTTPS. It can't run code on a server, which is why the app does everything in the browser.</p><p><b>index.html</b> holds three parts: the page structure, the styles, and a script. The script keeps one object called <code>state</code> (your courses, your logged days, your settings) and redraws the screen from it after every change.</p><p><b>localStorage</b> is a small key-value store built into the browser. The app saves <code>state</code> there as JSON under the key <code>shipwright-log-v1</code>. Each browser has its own copy, so the <b>backup file</b> is how you move your log between phone and laptop.</p>"
+  },
+  {
+   "id": "structure",
+   "title": "How it's put together",
+   "lead": "The order of things inside index.html, and why there's no framework.",
+   "html": "<p>The script runs top to bottom in this order:</p><ol><li><b>Constants:</b> <code>KEY</code>, <code>DEFAULT_ANCHOR</code>, <code>SLOTS</code>, <code>KEPT</code>.</li><li><b>Date helpers:</b> <code>keyOf</code>, <code>parseKey</code>, <code>mondayOf</code>, <code>weekNo</code>.</li><li><b>Default data:</b> <code>defaultCourses</code>, <code>defaultState</code>.</li><li><b>Storage:</b> <code>load</code>, <code>save</code>.</li><li><b>Plan logic:</b> <code>templateBlocks</code>, <code>viewEntry</code>, <code>ensureEntry</code>, <code>dayStats</code>, streaks.</li><li><b>Renderers:</b> one <code>render*()</code> per area, plus <code>renderAll</code>.</li><li><b>Actions:</b> <code>setDayMode</code>, <code>applyPreset</code>, <code>reorder</code>, <code>setStatus</code>, export/import.</li><li><b>Event listeners:</b> one each for click, change, input and submit.</li><li>A first <code>renderAll()</code>.</li></ol><p>Everything sits inside <code>(() =&gt; { 'use strict'; … })()</code>, an <b>IIFE</b>, so none of these names leak into the global scope.</p><h3>Why no framework or build step?</h3><p>The app is small, and one file is easy to read end to end, deploy by pushing, and open offline. The trade-off is that the file will get long. The <a href=\"#recipes\">recipes</a> and the roadmap plan to split it into modules when a backend arrives.</p><h3>Dependencies</h3><div class=\"tbl\"><table><thead><tr><th>What</th><th>Why</th></tr></thead><tbody><tr><td>Archivo (Google Fonts)</td><td>The only outside file. One font family whose width axis gives the wide title and the condensed numbers.</td></tr><tr><td>GitHub Pages</td><td>Free static hosting from the public repo.</td></tr></tbody></table></div>"
+  },
+  {
+   "id": "journeys",
+   "title": "Follow a click",
+   "lead": "Four real actions traced through the code.",
+   "type": "journeys"
+  },
+  {
+   "id": "atlas",
+   "title": "File atlas",
+   "lead": "Every file in the repo, explained.",
+   "type": "atlas"
+  },
+  {
+   "id": "data",
+   "title": "Your data",
+   "lead": "What gets saved, where, and in what shape.",
+   "html": "<p>Everything lives in one object, <code>state</code>, saved as JSON in <code>localStorage['shipwright-log-v1']</code>. Export/import uses exactly the same shape. The full field list is in <code>docs/DATA_MODEL.md</code>.</p><div class=\"tbl\"><table><thead><tr><th>Part</th><th>Shape</th><th>Meaning</th></tr></thead><tbody><tr><td><code>courses</code></td><td>array of Course</td><td><code>status</code> is active, queue (Up next), wish (Someday) or done. <code>plan</code> is 7 numbers of minutes, indexed by <code>getDay()</code>: 0 is Sunday. <code>short</code> is the short-day limit.</td></tr><tr><td><code>logs</code></td><td>object keyed by <code>YYYY-MM-DD</code></td><td>A day's <code>blocks</code> (each with <code>planned</code>, <code>actual</code>, <code>done</code>), plus <code>short</code>, <code>recharge</code>, <code>feel</code> and <code>note</code>.</td></tr><tr><td><code>settings</code></td><td>object</td><td><code>trialStart</code>, <code>lastExport</code>, and <code>weekAnchor</code> (a known Monday and its study-week number).</td></tr></tbody></table></div><h3>Virtual days and snapshots</h3><p>A day you've never touched isn't stored. <code>viewEntry()</code> builds it on the fly from the current plan and marks it <code>virtual</code>. The moment you tick, type or switch modes, <code>ensureEntry()</code> saves that plan into <code>logs</code>. From then on the day keeps its own copy, so changing the plan later never rewrites history.</p><pre><code>  function viewEntry(k) {\n    if (state.logs[k]) return state.logs[k];\n    return { short: false, blocks: templateBlocks(parseKey(k), false), recharge: [], feel: null, note: '', virtual: true };\n  }\n  function ensureEntry(k) {\n    if (!state.logs[k]) { const v = viewEntry(k); delete v.virtual; state.logs[k] = v; }\n    return state.logs[k];\n  }</code></pre><h3>Safe loading</h3><p><code>load()</code> checks the saved data has the right shape and fills in settings that older saves don't have (that's how <code>weekAnchor</code> was added without breaking anyone's log). If the data is unreadable, the app starts fresh instead of crashing.</p>"
+  },
+  {
+   "id": "engine",
+   "title": "The plan engine",
+   "lead": "How a day's plan, its score and your streak are worked out.",
+   "html": "<h3>1. Building a day's blocks</h3><p><code>templateBlocks(date, short)</code> takes every active course with minutes on that weekday, orders them morning → evening → any time, and caps them at the short-day minutes on short days.</p><pre><code>  function templateBlocks(date, short) {\n    const dow = date.getDay();\n    return activeCourses()\n      .filter(c =&gt; (c.plan?.[dow] || 0) &gt; 0)\n      .sort((a,b) =&gt; slotRank(a.slot) - slotRank(b.slot) || a.order - b.order)\n      .map(c =&gt; {\n        const full = c.plan[dow];\n        const planned = short &amp;&amp; c.short ? Math.min(c.short, full) : full;\n        return { cid: c.id, name: c.name, slot: c.slot, planned, actual: null, done: false };\n      });\n  }</code></pre><h3>2. Scoring a day</h3><p><code>dayStats(k)</code> adds up planned minutes and the minutes you actually did on ticked blocks. A day is <b>kept</b> when you've done at least 70% (<code>KEPT = 0.7</code>). That's the rule behind the yellow flag and the streak.</p><pre><code>  function dayStats(k) {\n    const e = viewEntry(k);\n    const planned = e.blocks.reduce((s,b) =&gt; s + (b.planned||0), 0);\n    const done = e.blocks.reduce((s,b) =&gt; s + (b.done ? (b.actual ?? b.planned ?? 0) : 0), 0);\n    const ratio = planned ? Math.min(1, done / planned) : 0;\n    return { planned, done, ratio, kept: planned &gt; 0 &amp;&amp; ratio &gt;= KEPT, short: !!e.short, logged: !e.virtual };\n  }</code></pre><h3>3. Streaks</h3><p><code>currentStreak()</code> walks backwards from today. Today only counts once it's kept, so an unfinished evening doesn't break yesterday's streak. Days with nothing planned are skipped rather than counted as misses.</p><pre><code>  function currentStreak() {\n    let d = new Date(); let n = 0;\n    if (!dayStats(keyOf(d)).kept) d = addDays(d, -1);\n    for (let i = 0; i &lt; 1500; i++) {\n      const s = dayStats(keyOf(d));\n      if (s.planned === 0 &amp;&amp; !s.logged) { d = addDays(d, -1); continue; }\n      if (!s.kept) break;\n      n++; d = addDays(d, -1);\n    }\n    return n;\n  }</code></pre><h3>4. Study weeks</h3><p><code>weekNo(d)</code> takes the saved anchor (a Monday and its week number, 103 for 30 Nov 2026 by default) and adds the number of whole weeks between them. Changing the week in Plan &amp; backup just moves the anchor to this Monday.</p><pre><code>  const weekNo = d =&gt; {\n    const a = (state &amp;&amp; state.settings &amp;&amp; state.settings.weekAnchor) || DEFAULT_ANCHOR;\n    return a.week + Math.round((mondayOf(d) - parseKey(a.monday)) / (7*864e5));\n  };</code></pre>"
+  },
+  {
+   "id": "security",
+   "title": "Security and privacy",
+   "lead": "What protects your data, and the one rule for adding code.",
+   "html": "<div class=\"tbl\"><table><thead><tr><th>Layer</th><th>What it stops</th><th>Where</th></tr></thead><tbody><tr><td>Output escaping</td><td>Stored XSS: a course name or note like <code>&lt;img onerror=…&gt;</code> running as code</td><td><code>esc()</code>, used for every piece of user text in the renderers</td></tr><tr><td>Local-only data</td><td>Your logs and \"how did you feel\" entries never reach GitHub or any server</td><td><code>save()</code> writes only to localStorage</td></tr><tr><td>Import validation</td><td>Loading a random JSON file and breaking the app</td><td><code>importText()</code> checks the shape and asks before replacing</td></tr><tr><td>HTTPS</td><td>Tampering with the page in transit</td><td>GitHub Pages (Enforce HTTPS is on)</td></tr></tbody></table></div><pre><code>  const esc = s =&gt; String(s ?? '').replace(/[&amp;&lt;&gt;\"']/g, c =&gt; ({'&amp;':'&amp;amp;','&lt;':'&amp;lt;','&gt;':'&amp;gt;','\"':'&amp;quot;',\"'\":'&amp;#39;'}[c]));</code></pre><p>There are no secrets, keys or passwords in this repo.</p><div class=\"callout\"><b>Rule:</b> never put user text into HTML without wrapping it in <code>esc()</code>. Try it yourself: add a course named <code>&lt;b&gt;hi&lt;/b&gt;</code> and you'll see the tags shown as text, not bold. That's the same defence you'll study for XSS in your ethical hacking course.</div><p><b>Honest limit:</b> anyone using your phone's browser can open the tracker and see your log. It has no lock. A sign-in is planned for v2.</p>"
+  },
+  {
+   "id": "run",
+   "title": "Run & ship it",
+   "lead": "From clone to live site.",
+   "html": "<pre><code>git clone https://github.com/Gbanja/study-tracker.git\ncd study-tracker\npython3 -m http.server 8000</code></pre><p>Open http://localhost:8000. Data on localhost is separate from data on the live site, so testing won't touch your real log.</p><p>To ship a change:</p><pre><code>git add -A\ngit commit -m \"Describe the change\"\ngit push</code></pre><p>GitHub Pages republishes from <code>main</code> / root in 1–2 minutes. The repo must stay <b>public</b> for free Pages. On your phone, pull down to refresh.</p><p>To reset test data, open the DevTools console:</p><pre><code>localStorage.removeItem('shipwright-log-v1'); location.reload();</code></pre>"
+  },
+  {
+   "id": "recipes",
+   "title": "How do I…",
+   "lead": "Common changes, step by step.",
+   "html": "<h3>Change the starting courses or minutes</h3><ol><li>Edit <code>defaultCourses()</code> in <code>index.html</code>.</li><li>This only affects new or erased data. For your own log, use the Courses tab → Edit.</li></ol><h3>Change the kept-day threshold</h3><ol><li>Change <code>const KEPT = 0.7</code>.</li><li>Check the legend text \"Day kept (70%+)\" too.</li></ol><h3>Add a new field to a day (for example \"energy level\")</h3><ol><li>Add it to the object in <code>viewEntry()</code>.</li><li>Show it in <code>renderDay()</code> with a <code>data-*</code> attribute.</li><li>Handle the click in the click listener: <code>ensureEntry()</code>, set the value, <code>save()</code>, <code>renderDay()</code>.</li><li>Document it in <code>docs/DATA_MODEL.md</code>.</li></ol><h3>Add a new setting</h3><ol><li>Add a default to <code>defaultState()</code> <b>and</b> to the <code>Object.assign</code> in <code>load()</code> and <code>importText()</code>, so old saves get it.</li><li>Add a form in the Plan &amp; backup tab and a branch in the submit listener (copy the <code>weekForm</code> pattern).</li></ol><h3>Change colours</h3><ol><li>Edit the <code>:root</code> variables at the top of <code>&lt;style&gt;</code>.</li><li>Update <code>docs/DESIGN_SYSTEM.md</code>.</li></ol><h3>Release a change</h3><ol><li>Test at phone width and check the console.</li><li>Add a line to <code>CHANGELOG.md</code> and an entry to <code>docs/DEV_LOG.md</code>.</li><li>Commit and push.</li><li>Ask Claude to update this codebook.</li></ol>"
+  },
+  {
+   "id": "glossary",
+   "title": "Glossary",
+   "type": "glossary"
+  },
+  {
+   "id": "quiz",
+   "title": "Check yourself",
+   "type": "quiz"
+  },
+  {
+   "id": "history",
+   "title": "How it grew",
+   "type": "history"
+  }
+ ],
+ "files": [
+  {
+   "path": "index.html",
+   "group": "core",
+   "lines": 821,
+   "kind": "HTML + CSS + JS",
+   "title": "The whole app",
+   "plain": "The page structure, all the styles and all the logic in one file. The script keeps your data in <code>state</code>, saves it to localStorage, and redraws each section with a <code>render*()</code> function whenever something changes.",
+   "analogy": "A ship's logbook with its own pen: it holds the pages, the rules for filling them in, and the record itself.",
+   "functions": [
+    [
+     "templateBlocks(date, short)",
+     "Builds a day's blocks from the active courses."
+    ],
+    [
+     "viewEntry(k)",
+     "Returns a day's saved entry, or a virtual one built from the current plan."
+    ],
+    [
+     "ensureEntry(k)",
+     "Saves a snapshot of the day the first time you touch it."
+    ],
+    [
+     "dayStats(k)",
+     "Planned vs done minutes, the ratio, and whether the day is kept."
+    ],
+    [
+     "currentStreak()",
+     "Counts kept days back from today."
+    ],
+    [
+     "weekNo(d)",
+     "Study-week number for a date, from the saved anchor."
+    ],
+    [
+     "renderAll()",
+     "Redraws every section from state."
+    ],
+    [
+     "setStatus(id, to)",
+     "Moves a course between Active, Up next, Someday and Finished."
+    ],
+    [
+     "importText(text)",
+     "Validates and loads a backup."
+    ],
+    [
+     "esc(s)",
+     "Escapes text before it goes into HTML."
+    ]
+   ],
+   "snippet": {
+    "code": "  function load() {\n    try {\n      const raw = localStorage.getItem(KEY);\n      if (!raw) return defaultState();\n      const s = JSON.parse(raw);\n      if (!s || !Array.isArray(s.courses) || typeof s.logs !== 'object') throw new Error('bad shape');\n      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null, weekAnchor: { ...DEFAULT_ANCHOR } }, s.settings || {});\n      return s;\n    } catch (e) {\n      console.warn('Starting fresh, saved data unreadable:', e);\n      return defaultState();\n    }\n  }\n  function save() {\n    try { localStorage.setItem(KEY, JSON.stringify(state)); }\n    catch (e) { toast(\"Couldn't save. This browser is blocking storage — export a backup now.\"); }\n  }",
+    "startLine": 363,
+    "notes": {
+     "3": "No saved data yet: start with the default plan.",
+     "5": "Refuse data that isn't shaped like a Shipwright Log.",
+     "6": "Fill in settings older saves don't have, such as the study-week anchor.",
+     "8": "Unreadable data never crashes the app.",
+     "13": "save() writes the whole state as JSON in one go."
+    }
+   },
+   "links": [
+    "docs/",
+    "README.md"
+   ],
+   "change": [
+    "New data field: add a default in <code>load()</code> so old saves keep working.",
+    "Never rename <code>KEY</code> (<code>shipwright-log-v1</code>) without a migration, or every saved log will look empty."
+   ]
+  },
+  {
+   "path": "README.md",
+   "group": "docs",
+   "lines": 120,
+   "kind": "Markdown",
+   "title": "The front page",
+   "plain": "What the app is, why it was built, its features, the default plan, the tech, how to run it, and the roadmap to a multi-user app. GitHub shows it on the repo's home page.",
+   "links": [
+    "CHANGELOG.md",
+    "docs/"
+   ],
+   "change": [
+    "Update the default plan table if the starting courses change."
+   ]
+  },
+  {
+   "path": "CHANGELOG.md",
+   "group": "docs",
+   "lines": 24,
+   "kind": "Markdown",
+   "title": "Release notes",
+   "plain": "One section per version (Keep a Changelog format) listing what was added and fixed.",
+   "change": [
+    "Add a section for every release before pushing."
+   ]
+  },
+  {
+   "path": ".gitignore",
+   "group": "tools",
+   "lines": 3,
+   "kind": "Config",
+   "title": "Files Git ignores",
+   "plain": "Keeps OS clutter, logs and any future <code>node_modules/</code> out of the repo."
+  },
+  {
+   "path": "docs/",
+   "group": "docs",
+   "kind": "Folder",
+   "title": "The documentation suite",
+   "plain": "The same set of docs as your other projects: <code>ARCHITECTURE</code>, <code>DATA_MODEL</code>, <code>SETUP</code>, <code>DEVELOPER_GUIDE</code>, <code>DESIGN_SYSTEM</code>, <code>ROADMAP</code>, <code>DEV_LOG</code>, <code>TECHNICAL_DEBT</code>, <code>LEARNING_NOTES</code>, <code>LEARNING_PATH</code> and <code>PROJECT_MAP</code>, plus this codebook in <code>docs/codebook/</code>.",
+   "analogy": "The ship's manuals shelf, next to the logbook.",
+   "links": [
+    "index.html"
+   ],
+   "change": [
+    "After each session, add a DEV_LOG entry and any new trade-off to TECHNICAL_DEBT."
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "title": "You open the app",
+   "intro": "From page load to a drawn calendar.",
+   "steps": [
+    {
+     "file": "index.html",
+     "fn": "load()",
+     "text": "The script reads <code>shipwright-log-v1</code> from localStorage, checks its shape, and fills in missing settings.",
+     "code": "  function load() {\n    try {\n      const raw = localStorage.getItem(KEY);\n      if (!raw) return defaultState();\n      const s = JSON.parse(raw);\n      if (!s || !Array.isArray(s.courses) || typeof s.logs !== 'object') throw new Error('bad shape');\n      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null, weekAnchor: { ...DEFAULT_ANCHOR } }, s.settings || {});\n      return s;",
+     "startLine": 363
+    },
+    {
+     "file": "index.html",
+     "fn": "save()",
+     "text": "<code>state = load(); save();</code> writes it straight back, so a brand-new browser now has the default plan saved."
+    },
+    {
+     "file": "index.html",
+     "fn": "renderAll()",
+     "text": "Draws every section: week badge, trial banner, calendar, stats, the selected day, courses and backup info."
+    },
+    {
+     "file": "index.html",
+     "fn": "renderCalendar()",
+     "text": "Starts at the Monday before the 1st and draws up to 6 weeks. Each day's fill height comes from <code>dayStats()</code>.",
+     "code": "  function renderCalendar() {\n    const m = view.month;\n    document.getElementById('monthTitle').textContent = m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });\n    const first = mondayOf(m);\n    const tk = todayKey();\n    let html = '';\n    for (let i = 0; i < 42; i++) {\n      const d = addDays(first, i);\n      if (i >= 35 && d.getMonth() !== m.getMonth()) break;\n      const k = keyOf(d);\n      const s = dayStats(k);\n      const future = k > tk;\n      const pct = future ? 0 : Math.round(s.ratio * 100);",
+     "startLine": 458,
+     "notes": {
+      "4": "Calendars start on Monday.",
+      "13": "Future days never show a fill."
+     }
+    }
+   ]
+  },
+  {
+   "title": "You tick a block",
+   "intro": "From a checkbox to a kept day and a longer streak.",
+   "steps": [
+    {
+     "file": "index.html",
+     "fn": "change listener",
+     "text": "The single <code>change</code> listener sees a <code>.check[data-block]</code> box was toggled.",
+     "code": "  document.addEventListener('change', ev => {\n    const t = ev.target;\n    if (t.matches('.check[data-block]')) {\n      const e = ensureEntry(view.selected); const b = e.blocks[Number(t.dataset.block)]; if (!b) return;\n      b.done = t.checked; save();\n      renderDay(); renderCalendar(); renderStats();\n      const s = dayStats(view.selected);\n      if (t.checked && s.kept && s.done - (b.actual ?? b.planned) < Math.ceil(s.planned*KEPT)) toast('Day kept. Nice work.');\n      return;\n    }",
+     "startLine": 751,
+     "notes": {
+      "4": "ensureEntry() snapshots the day the first time you touch it.",
+      "5": "Change state, then save immediately.",
+      "6": "Redraw only the parts that changed."
+     }
+    },
+    {
+     "file": "index.html",
+     "fn": "ensureEntry(k)",
+     "text": "If the day was virtual, it's copied into <code>state.logs</code> so your tick has somewhere to live."
+    },
+    {
+     "file": "index.html",
+     "fn": "dayStats(k)",
+     "text": "Recalculates minutes done. At 70% or more the day becomes kept and gets the yellow flag."
+    },
+    {
+     "file": "index.html",
+     "fn": "currentStreak()",
+     "text": "The stats panel recounts your streak from today backwards."
+    }
+   ]
+  },
+  {
+   "title": "You switch to a short day",
+   "intro": "Late home? Here's what the Short day button does.",
+   "steps": [
+    {
+     "file": "index.html",
+     "fn": "click listener",
+     "text": "The button carries <code>data-mode=\"short\"</code>, so the click listener calls <code>setDayMode(true)</code>."
+    },
+    {
+     "file": "index.html",
+     "fn": "setDayMode(short)",
+     "text": "Rebuilds the day's blocks with short-day minutes but keeps what you already ticked.",
+     "code": "  function setDayMode(short) {\n    const e = ensureEntry(view.selected);\n    if (!!e.short === short) return;\n    const prev = Object.fromEntries(e.blocks.map(b => [b.cid, b]));\n    e.short = short;\n    e.blocks = templateBlocks(parseKey(view.selected), short).map(b => prev[b.cid] ? { ...b, done: prev[b.cid].done, actual: prev[b.cid].actual } : b);\n    save(); renderAll();\n    toast(short ? 'Short day: TCM and Python cut to 30 min' : 'Full day plan restored');\n  }",
+     "startLine": 639,
+     "notes": {
+      "4": "Remember the current ticks by course id.",
+      "6": "Rebuild with short minutes, then copy each course's done and actual back."
+     }
+    },
+    {
+     "file": "index.html",
+     "fn": "templateBlocks(date, short)",
+     "text": "Caps each course at its <code>short</code> minutes, for example TCM and Python at 30."
+    }
+   ]
+  },
+  {
+   "title": "You finish a course and start the next",
+   "intro": "How the pipeline moves.",
+   "steps": [
+    {
+     "file": "index.html",
+     "fn": "setStatus(id, to)",
+     "text": "Edit → Mark finished calls <code>setStatus(id, 'done')</code>, which stamps <code>finishedOn</code> and moves it to Finished.",
+     "code": "  function setStatus(id, to) {\n    const c = state.courses.find(x => x.id === id); if (!c) return;\n    c.status = to;\n    c.order = Math.max(0, ...state.courses.filter(x => x.status === to && x !== c).map(x => x.order + 1));\n    if (to === 'done') { c.finishedOn = todayKey(); toast(`${c.name} finished. Start the next course from Up next.`); }\n    else if (to === 'active') toast(`${c.name} is on your daily plan`);\n    else if (to === 'queue') toast(`${c.name} moved to Up next`);",
+     "startLine": 668
+    },
+    {
+     "file": "index.html",
+     "fn": "click listener",
+     "text": "On Up next, <b>Start now</b> asks for confirmation, then makes the course active and opens its editor so you can set the minutes.",
+     "code": "    if (t.dataset.start) {\n      const c = state.courses.find(x => x.id === t.dataset.start);\n      if (c && confirm(`Start ${c.name} now? It goes on your plan at 30 min on weekdays; edit the times after.`)) { setStatus(c.id, 'active'); view.editing = c.id; renderCourses(); }\n      return;\n    }",
+     "startLine": 718
+    },
+    {
+     "file": "index.html",
+     "fn": "renderAll()",
+     "text": "If today has no ticks yet, its snapshot is dropped so today's plan picks up the new course straight away."
+    }
+   ]
+  }
+ ],
+ "glossary": [
+  [
+   "localStorage",
+   "A small key-value store built into every browser. Survives refreshes, but each browser and site address has its own copy."
+  ],
+  [
+   "JSON",
+   "Text format for data (<code>{\"key\": \"value\"}</code>). <code>JSON.stringify</code> turns an object into text; <code>JSON.parse</code> turns it back."
+  ],
+  [
+   "State",
+   "The one object (<code>state</code>) holding all your courses, logs and settings. The screen is always drawn from it."
+  ],
+  [
+   "Render",
+   "Rebuilding a part of the page's HTML from state. Each area has its own <code>render*()</code> function."
+  ],
+  [
+   "Event delegation",
+   "One listener on <code>document</code> handles clicks for every button, using <code>data-*</code> attributes to decide what to do."
+  ],
+  [
+   "data-* attribute",
+   "Custom HTML attributes like <code>data-day=\"2026-12-02\"</code> that carry information for the script."
+  ],
+  [
+   "Virtual day",
+   "A day not yet stored, built on the fly from the current plan by <code>viewEntry()</code>."
+  ],
+  [
+   "Snapshot",
+   "The copy of a day's plan saved by <code>ensureEntry()</code> the first time you touch that day."
+  ],
+  [
+   "Kept day",
+   "A day with at least 70% of its planned minutes done (<code>KEPT = 0.7</code>)."
+  ],
+  [
+   "Short day",
+   "A day where heavy courses drop to their <code>short</code> minutes."
+  ],
+  [
+   "Study week",
+   "Your running week count. Worked out from <code>settings.weekAnchor</code>; 103 for 30 Nov–6 Dec 2026 by default."
+  ],
+  [
+   "XSS",
+   "Cross-site scripting: getting a page to run attacker-supplied code. Prevented here by <code>esc()</code>."
+  ],
+  [
+   "IIFE",
+   "Immediately invoked function expression, <code>(() =&gt; { … })()</code>. Keeps the app's names private."
+  ],
+  [
+   "GitHub Pages",
+   "Free static hosting from a public GitHub repo. Serves files only; it can't run server code."
+  ],
+  [
+   "Design token",
+   "A named CSS variable like <code>--depth</code> used everywhere, so a colour changes in one place."
+  ]
+ ],
+ "quiz": [
+  {
+   "q": "Where is your study log actually stored?",
+   "options": [
+    "In the GitHub repo",
+    "In your browser's localStorage",
+    "On a Supabase server",
+    "In a cookie"
+   ],
+   "answer": 1,
+   "why": "<code>save()</code> writes <code>state</code> to <code>localStorage</code> under <code>shipwright-log-v1</code>."
+  },
+  {
+   "q": "When does a day get the yellow kept flag?",
+   "options": [
+    "When every block is ticked",
+    "When you open it",
+    "When done minutes reach 70% of planned",
+    "When you write a note"
+   ],
+   "answer": 2,
+   "why": "<code>dayStats()</code> sets <code>kept</code> when the ratio is at least <code>KEPT = 0.7</code>."
+  },
+  {
+   "q": "You change Python from 50 to 60 minutes. What happens to last Monday, which you logged?",
+   "options": [
+    "It changes to 60",
+    "It keeps 50, because logged days store a snapshot",
+    "It's deleted",
+    "The streak resets"
+   ],
+   "answer": 1,
+   "why": "<code>ensureEntry()</code> saves a copy of the day's blocks, so plan changes only affect untouched days."
+  },
+  {
+   "q": "Which function would you change to make the alternating plan put A+ on Tuesday instead?",
+   "options": [
+    "templateBlocks()",
+    "applyPreset()",
+    "renderDay()",
+    "weekNo()"
+   ],
+   "answer": 1,
+   "why": "<code>applyPreset('alt')</code> sets each course's <code>plan</code> array."
+  },
+  {
+   "q": "In a course's plan array, what is index 0?",
+   "options": [
+    "Monday",
+    "Sunday",
+    "The first day of the course",
+    "Today"
+   ],
+   "answer": 1,
+   "why": "Plans are indexed by <code>Date.getDay()</code>, where 0 is Sunday."
+  },
+  {
+   "q": "You add a new setting. Besides defaultState(), where else must its default go so old saves keep working?",
+   "options": [
+    "renderAll()",
+    "The Object.assign in load() and importText()",
+    "CHANGELOG.md only",
+    "esc()"
+   ],
+   "answer": 1,
+   "why": "<code>load()</code> and <code>importText()</code> merge defaults into saved settings, as with <code>weekAnchor</code>."
+  },
+  {
+   "q": "Why does a course named <code>&lt;script&gt;</code> show as text instead of running?",
+   "options": [
+    "GitHub blocks it",
+    "Browsers never run scripts",
+    "esc() turns &lt; and &gt; into HTML entities",
+    "localStorage strips tags"
+   ],
+   "answer": 2,
+   "why": "Every user string goes through <code>esc()</code> before being put into HTML."
+  },
+  {
+   "q": "How do you move your log from your laptop to your phone?",
+   "options": [
+    "It syncs automatically",
+    "Export a backup on one, import it on the other",
+    "Push to GitHub",
+    "Log in on both"
+   ],
+   "answer": 1,
+   "why": "<code>exportData()</code> and <code>importText()</code>; there's no sync in v1."
+  },
+  {
+   "q": "Why can't this app use PHP or a database on GitHub Pages?",
+   "options": [
+    "The repo is too small",
+    "Pages only serves static files",
+    "PHP is banned on GitHub",
+    "It's a private repo"
+   ],
+   "answer": 1,
+   "why": "GitHub Pages is static hosting, so all logic runs in the browser."
+  }
+ ],
+ "history": [
+  {
+   "when": "2026-12-02",
+   "title": "Plan redesigned",
+   "text": "An 18-subject daily list became an active set (A+, JavaScript, freeCodeCamp, TCM, Python, AI Coder) plus a queue and a someday list, with a two-week trial of doing all of them daily."
+  },
+  {
+   "when": "2026-12-02",
+   "title": "v1 launched",
+   "text": "Built as one <code>index.html</code> with browser storage (chosen over Supabase and Docker so it could go live the same day), pushed to <code>Gbanja/study-tracker</code>, made public, and published on GitHub Pages."
+  },
+  {
+   "when": "2026-12-02",
+   "title": "Study week and docs",
+   "text": "The week counter was hard-coded to 102 (an example). It now defaults to 103 and is editable in Plan &amp; backup. Added the <code>docs/</code> suite and this codebook."
+  }
+ ]
+}

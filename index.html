@@ -267,6 +267,14 @@
         </div>
         <p class="muted" style="margin-top:12px;font-size:.9rem">Daily: A+ 40 (morning), JavaScript 30, freeCodeCamp 20, TCM 50, Python 50, AI Coder 40. Short days cut TCM and Python to 30.<br>
         Alternating: A+ and Python on Mon, Wed, Fri; TCM and AI Coder on Tue, Thu.</p>
+        <h2 style="margin-top:22px">Study week</h2>
+        <p class="muted">Your running count of study weeks. Weeks start on Monday and the number goes up by one each week. Change it here if it's off.</p>
+        <form id="weekForm" class="row" autocomplete="off">
+          <label class="field" style="flex:0 1 180px">This week is study week
+            <input name="week" type="number" min="1" max="9999" inputmode="numeric" required>
+          </label>
+          <div><button class="btn primary" type="submit">Save week</button></div>
+        </form>
         <h2 style="margin-top:22px">Two-week trial</h2>
         <p class="muted" id="trialText"></p>
         <button class="btn" data-act="restart-trial">Restart trial from today</button>
@@ -298,8 +306,9 @@
 (() => {
   'use strict';
   const KEY = 'shipwright-log-v1';
-  const ANCHOR_MONDAY = new Date(2026, 10, 30); // Mon 30 Nov 2026 = Week 102
-  const ANCHOR_WEEK = 102;
+  // Default study-week anchor: the week of Mon 30 Nov 2026 is study week 103.
+  // Changeable in Plan & backup; stored in state.settings.weekAnchor.
+  const DEFAULT_ANCHOR = { monday: '2026-11-30', week: 103 };
   const SLOTS = { morning: 'Morning', evening: 'Evening', day: 'Any time' };
   const DOW_LABEL = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const KEPT = 0.7;
@@ -311,7 +320,10 @@
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
   const todayKey = () => keyOf(new Date());
   const mondayOf = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay()+6)%7));
-  const weekNo = d => ANCHOR_WEEK + Math.round((mondayOf(d) - ANCHOR_MONDAY) / (7*864e5));
+  const weekNo = d => {
+    const a = (state && state.settings && state.settings.weekAnchor) || DEFAULT_ANCHOR;
+    return a.week + Math.round((mondayOf(d) - parseKey(a.monday)) / (7*864e5));
+  };
   const fmtLong = d => d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
   const fmtShort = d => d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
   const hrs = m => m >= 60 ? `${Math.floor(m/60)}h${m%60 ? ' '+(m%60)+'m' : ''}` : `${m}m`;
@@ -343,7 +355,7 @@
     return list;
   }
   function defaultState() {
-    return { version: 1, courses: defaultCourses(), logs: {}, settings: { trialStart: todayKey(), lastExport: null } };
+    return { version: 1, courses: defaultCourses(), logs: {}, settings: { trialStart: todayKey(), lastExport: null, weekAnchor: { ...DEFAULT_ANCHOR } } };
   }
 
   // ---------- storage ----------
@@ -354,7 +366,7 @@
       if (!raw) return defaultState();
       const s = JSON.parse(raw);
       if (!s || !Array.isArray(s.courses) || typeof s.logs !== 'object') throw new Error('bad shape');
-      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null }, s.settings || {});
+      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null, weekAnchor: { ...DEFAULT_ANCHOR } }, s.settings || {});
       return s;
     } catch (e) {
       console.warn('Starting fresh, saved data unreadable:', e);
@@ -610,7 +622,11 @@
       : 'No backup yet. Export one this week.';
   }
 
-  function renderAll() { renderHeader(); renderCalendar(); renderStats(); renderDay(); renderCourses(); renderBackupInfo(); }
+  function renderWeekForm() {
+    const f = document.getElementById('weekForm');
+    if (f && document.activeElement !== f.elements['week']) f.elements['week'].value = weekNo(new Date());
+  }
+  function renderAll() { renderWeekForm(); renderHeader(); renderCalendar(); renderStats(); renderDay(); renderCourses(); renderBackupInfo(); }
 
   // ---------- toast ----------
   let tTimer;
@@ -676,7 +692,7 @@
       const s = JSON.parse(text);
       if (!s || !Array.isArray(s.courses) || typeof s.logs !== 'object') throw new Error('shape');
       if (!confirm(`Replace this browser's log with the backup? It has ${Object.keys(s.logs).length} logged days and ${s.courses.length} courses.`)) return;
-      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null }, s.settings || {});
+      s.settings = Object.assign({ trialStart: todayKey(), lastExport: null, weekAnchor: { ...DEFAULT_ANCHOR } }, s.settings || {});
       state = s; save(); renderAll(); toast('Backup imported');
     } catch (e) { toast("That isn't a Shipwright Log backup. Export one from the other device and try again."); }
   }
@@ -766,6 +782,13 @@
   document.addEventListener('submit', ev => {
     ev.preventDefault();
     const f = ev.target;
+    if (f.id === 'weekForm') {
+      const n = Math.round(Number(f.elements['week'].value));
+      if (!Number.isFinite(n) || n < 1) { toast('Enter a week number of 1 or more'); return; }
+      state.settings.weekAnchor = { monday: keyOf(mondayOf(new Date())), week: n };
+      save(); f.elements['week'].blur(); renderAll(); toast(`This week is now study week ${n}`);
+      return;
+    }
     if (f.id === 'addForm') {
       const el = f.elements;
       const name = el['name'].value.trim(); if (!name) return;

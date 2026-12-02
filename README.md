@@ -22,7 +22,7 @@ I had 18 subjects on my daily study list and did about 4 of them. The blank line
 ## Features
 
 ### Calendar
-- A month view, starting on Monday, with a running week number (Week 102 = 30 Nov to 6 Dec 2026)
+- A month view, starting on Monday, with a running week number (study week 103 = 30 Nov to 6 Dec 2026, editable)
 - Each day fills from the bottom as minutes are logged
 - A yellow flag marks a **kept day** (70% or more of the planned minutes)
 - A red dot marks a **short day**
@@ -69,6 +69,10 @@ I had 18 subjects on my daily study list and did about 4 of them. The blank line
 
 All of this can be edited in the app.
 
+## Documentation
+
+Full docs are in [`docs/`](docs/). Start with [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md). The **Developer Codebook**, an interactive book of the whole codebase, is at [`docs/codebook/`](https://gbanja.github.io/study-tracker/docs/codebook/).
+
 ## Tech
 
 - One self-contained `index.html` file: plain HTML, CSS and JavaScript, with no build step and no dependencies
@@ -94,6 +98,7 @@ The long-term goal is a multi-user app for planning study and daily life.
 **v1 (now):** personal tracker with browser storage
 - [x] Calendar, day plans, streaks, course pipeline
 - [x] Short days, alternating plan, trial, backups
+- [x] Editable study week, docs suite, Developer Codebook
 
 **v2: accounts and sync**
 - [ ] Sign-in (email magic link or OAuth)
